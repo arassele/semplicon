@@ -51,6 +51,7 @@ type Quote = { lines: (string | null)[]; groups: { rate: string; natura: string 
 const quote = ref<Quote | null>(null);
 const cents = (v: string | undefined) => Math.round(Number(v ?? '0') * 100);
 const totals = computed(() => ({ taxable: cents(quote.value?.taxable), tax: cents(quote.value?.tax), total: cents(quote.value?.total), payable: cents(quote.value?.payable), exempt: cents(quote.value?.exempt) }));
+const gateMissing = computed(() => { const c = form.customer, m: string[] = []; if (!(c.kind === 'persona' ? `${c.first_name} ${c.last_name}` : c.name).trim()) m.push('il cliente'); if (!(totals.value.taxable || totals.value.total)) m.push('almeno una riga'); return m; });
 const fmt = (c: number) => money(`${c < 0 ? '-' : ''}${Math.floor(Math.abs(c) / 100)}.${String(Math.abs(c) % 100).padStart(2, '0')}`);
 const m = (v: string | null | undefined) => (v === null || v === undefined ? '—' : money(v));
 const xsrf = () => decodeURIComponent(document.cookie.split('; ').find((c) => c.startsWith('XSRF-TOKEN='))?.split('=')[1] ?? '');
@@ -329,10 +330,11 @@ const newLine = (): Line => ({ description: '', quantity: '1', unit: 'pz', price
             </section>
 
             <div class="actions">
-                <button class="btn primary" type="submit" :disabled="form.processing || companyIssues.length > 0"><Icon name="check" />Emetti e registra</button>
+                <button class="btn primary" type="submit" :disabled="form.processing || companyIssues.length > 0 || gateMissing.length > 0"><Icon name="check" />Emetti e registra</button>
                 <button class="btn" type="button" :disabled="draftBusy || companyIssues.length > 0" @click="showDraft"><Icon name="search" />{{ draftBusy ? 'Creo l’anteprima…' : 'Anteprima della fattura' }}</button>
                 <Link :href="`${base}/vendite`" class="btn">Annulla</Link>
             </div>
+            <p v-if="!companyIssues.length && gateMissing.length" class="small muted" style="margin-top: 10px">Per emettere indica {{ gateMissing.join(' e ') }}.</p>
         </form>
         <div v-if="draftHtml" class="draft-back" role="dialog" aria-modal="true" aria-label="Anteprima della fattura" @keydown.esc="draftHtml = null" @mousedown.self="draftHtml = null">
             <div class="draft">
